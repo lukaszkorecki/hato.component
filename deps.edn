@@ -1,0 +1,8 @@
+{:paths ["src"]
+ :deps {org.clojure/clojure {:mvn/version "1.12.6"}
+        hato/hato {:mvn/version "1.1.0-SNAPSHOT"}
+        org.clojars.lukaszkorecki/mokujin {:mvn/version "1.0.0.126"}
+        org.clojars.lukaszkorecki/utility-belt {:mvn/version "3.2.0"}
+        cheshire/cheshire {:mvn/version "6.2.0"}
+
+        net.modulolotus/truegrit {:mvn/version "2.4.36"}}}
