@@ -1,8 +1,16 @@
 {:paths ["src"]
- :deps {org.clojure/clojure {:mvn/version "1.12.6"}
+ :deps {org.clojure/clojure {:mvn/version "1.12.8"}
         hato/hato {:mvn/version "1.1.0-SNAPSHOT"}
         org.clojars.lukaszkorecki/mokujin {:mvn/version "1.0.0.126"}
         org.clojars.lukaszkorecki/utility-belt {:mvn/version "3.2.0"}
-        cheshire/cheshire {:mvn/version "6.2.0"}
+        org.babashka/json {:mvn/version "0.1.7"}
+        net.modulolotus/truegrit {:mvn/version "2.4.36"}}
 
-        net.modulolotus/truegrit {:mvn/version "2.4.36"}}}
+ :aliases {:test {:main-opts ["-m" "kaocha.runner"]
+                  :extra-paths ["test"]
+                  :jvm-opts ["-XX:-OmitStackTraceInFastThrow"
+                             "-Duser.timezone=UTC"]
+                  :extra-deps {lambdaisland/kaocha {:mvn/version "1.91.1392"}
+                               nubank/matcher-combinators {:mvn/version "3.11.0"}
+                               ring/ring-jetty-adapter {:mvn/version "1.15.6"}
+                               org.clojure/core.match {:mvn/version "1.1.1"}}}}}

@@ -17,12 +17,13 @@
   a caller needs alongside the connection - OAuth client ids, application ids
   and so on. The client itself never reads it."
   (:require
-   [cheshire.core :as json]
+   [babashka.json :as json]
    [clojure.string :as str]
    [hato.client :as hato]
    [mokujin.log :as log]
    [net.modulolotus.truegrit.retry :as retry]
-   [utility-belt.component :as util.component])
+   [utility-belt.component :as util.component]
+   [utility-belt.concurrent :as util.concurrent])
   (:import
    (java.io InputStream)))
 
@@ -73,7 +74,7 @@
 
     (and (string? body) (not (str/blank? body)) (json-response? headers))
     (try
-      (json/parse-string body true)
+      (json/read-str body)
       (catch Exception _
         body))
 
@@ -100,7 +101,7 @@
                      :throw-exceptions? false}
               (:query-params opts) (assoc :query-params (:query-params opts))
               (:form-params opts) (assoc :form-params (:form-params opts))
-              (:body opts) (assoc :body (json/generate-string (:body opts)) :content-type :json)
+              (:body opts) (assoc :body (json/write-str (:body opts)) :content-type :json)
               :always (merge (:options this) (:options opts)))]
     (try
       (let [{:keys [status headers] :as response} (hato/request req)]
@@ -138,7 +139,7 @@
 
   ```clojure
   (create {:service \"fusionauth\"
-           :url \"https://auth.equipo.localhost\"
+           :url \"https://auth.app.localhost\"
            :default-headers {\"authorization\" api-key}
            :config {:application-id app-id}})
   ```"
@@ -150,25 +151,29 @@
          connect-timeout-ms 10000
          request-timeout-ms 10000}}]
   {:pre [(not-empty url)]}
-  (util.component/map->component
-   {:init {:service service
-           :url url
-           :prefix prefix
-           :config config
-           :default-headers default-headers
-           :options options
-           :connect-timeout-ms connect-timeout-ms
-           :request-timeout-ms request-timeout-ms}
-    :start (fn [this]
-             (if (:http-client this)
-               this
-               (do
-                 (log/infof "%s http-client starting url=%s" service (:url this))
-                 (assoc this
-                        :http-client (hato/build-http-client {:connect-timeout (:connect-timeout-ms this)
-                                                              :redirect-policy :normal})))))
-    :stop (fn [this]
-            ;; java.net.http.HttpClient has no close - dropping the reference is
-            ;; all there is to do
-            (assoc this :http-client nil))
-    ::request (fn [this opts] (send-with-retry this opts))}))
+  (util.component/map->component {:init {:service service
+                                         :url url
+                                         :prefix prefix
+                                         :config config
+                                         :default-headers default-headers
+                                         :options options
+                                         :connect-timeout-ms connect-timeout-ms
+                                         :request-timeout-ms request-timeout-ms}
+                                  :start (fn start' [this]
+                                           (if (:http-client this)
+                                             this
+                                             (let [executor (util.concurrent/make-task-pool {:name (str "client-" service)
+                                                                                             :virtual-threads? true})
+                                                   http-client (hato/build-http-client {:connect-timeout (:connect-timeout-ms this)
+                                                                                        :redirect-policy :normal
+                                                                                        :executor executor})]
+                                               (log/infof "%s http-client starting url=%s" service (:url this))
+                                               (assoc this :http-client http-client))))
+
+                                  :stop (fn stop' [this]
+                                          ;; java.net.http.HttpClient has no close - dropping the reference is
+                                          ;; all there is to do
+                                          (assoc this :http-client nil))
+
+                                  ::request (fn request' [this opts]
+                                              (send-with-retry this opts))}))
